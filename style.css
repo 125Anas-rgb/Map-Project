@@ -31,6 +31,8 @@ body {
   background-color: #fff;
   padding: 2.5rem;
 
+  padding: 0px;
+
   display: flex;
 }
 
@@ -48,6 +50,23 @@ button:hover {
   cursor: pointer;
 }
 
+.instruction {
+  margin-left: 50px;
+  margin-top: 80px;
+  opacity: 0.5;
+}
+
+.ins {
+  margin-top: 10px;
+  opacity: 0.5;
+}
+
+.instruct {
+  margin-right: 30px;
+  margin-top: 80px;
+  opacity: 0.5;
+}
+
 /* GENERAL */
 a:link,
 a:visited {
@@ -56,11 +75,12 @@ a:visited {
 
 /* SIDEBAR */
 .sidebar {
-  flex-basis: 50rem;
+  flex-basis: 45rem;
   background-color: var(--color-dark--1);
-  padding: 1rem 5rem 2rem 5rem;
+  padding: 1rem 2rem 2rem 2rem;
   display: flex;
   flex-direction: column;
+  align-items: center;
   overflow-y: auto;
   overflow-x: hidden;
 }

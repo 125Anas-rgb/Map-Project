@@ -11,11 +11,12 @@ const inputDuration = document.querySelector('.form__input--duration');
 const inputCadence = document.querySelector('.form__input--cadence');
 const inputElevation = document.querySelector('.form__input--elevation');
 const root = document.documentElement;
+const points = document.querySelector('.points');
+const completedPoints = document.querySelector('.completed-points');
+
 let map;
 let mapEvent;
-// let completedState = false;
 let markState = false;
-let line;
 
 class Workout {
   //public fields
@@ -81,21 +82,22 @@ class App {
   #markers = new Map();
   #lines = new Map();
 
-  //trigerred together with class
+  //trigerred together when browser loads
   constructor() {
     this._getPosition();
     form.addEventListener('submit', this._newWorkout.bind(this));
     inputType.addEventListener('change', this._toggleElevationField.bind(this));
     containerWorkouts.addEventListener('click', this.movpopup.bind(this));
-    containerCompletedWorkouts.addEventListener(
-      'click',
-      this.movpopup.bind(this),
-    );
-    this.getStorage();
-    this.getStorageCompleted();
+    //prettier-ignore
+    containerCompletedWorkouts.addEventListener('click',this.movpopup.bind(this));
+    //GETTING all stored data on local storage
+    this.getStorage('workouts');
+    this.getStorage('completedWorkouts');
   }
 
+  //AUTO RUNS ONCE THE BROWSER LOADS
   _getPosition() {
+    //GEOLOCATION API (getting user location)
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         this._loadMap.bind(this),
@@ -107,6 +109,8 @@ class App {
   }
 
   _loadMap(position) {
+    //positon is browser owned variable..called internally
+    //destructing lat andlng from coords (geolocation object)
     const { longitude } = position.coords;
     const { latitude } = position.coords;
     this.#userCoords = [latitude, longitude];
@@ -123,17 +127,22 @@ class App {
       shadowSize: [41, 41], // size of the shadow
     });
 
+    //getting google maps
     L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
       maxZoom: 20,
       attribution: '&copy; Google Maps',
     }).addTo(this.#map);
 
+    //drawing home location marker on map
     L.marker([latitude, longitude], { icon: goldIcon })
       .addTo(this.#map)
       .bindPopup('Your Location')
       .openPopup();
+
+    //when user clicks on map it triggers showForm which contians mapE leaflet object
     this.#map.on('click', this._showForm.bind(this));
 
+    //Re Rendering once the broawser loads again
     this.#workouts.forEach(workout => {
       this.markerRenderer(workout);
       this.lineRenderer(workout, 'blue');
@@ -146,6 +155,8 @@ class App {
   }
 
   _showForm(mapE) {
+    points.classList.add('hidden');
+    //mapE is a Leaflet click event object that have some properties as browser postion object
     this.#mapEvent = mapE;
     form.style.display = 'grid';
     form.classList.remove('hidden');
@@ -157,6 +168,7 @@ class App {
     inputCadence.closest('.form__row').classList.toggle('form__row--hidden');
   }
 
+  //
   _newWorkout(e) {
     //very useful to create small helper functions to solve complex logic
     const validateInputs = (...inputs) =>
@@ -164,7 +176,8 @@ class App {
     const allPositive = (...inputs) => inputs.every(inp => inp > 0);
     e.preventDefault();
 
-    //getting data
+    //FETCHING data from user
+    //mapE constains latlng property that gives us the lat and lng of clicked position
     const { lat, lng } = this.#mapEvent.latlng;
     const type = inputType.value;
     const duration = +inputDuration.value;
@@ -193,7 +206,8 @@ class App {
       }
       workout = new Cycling(distance, duration, [lat, lng], elevation);
     }
-    console.log(workout);
+
+    //RUNNING ALL FUNCTIONS (CLEAN WAY)
 
     this.#workouts.push(workout);
 
@@ -205,18 +219,9 @@ class App {
 
     this.hideForm();
 
-    this.storage();
+    this.storage('workouts');
 
-    this.#map.setView(workout.coords, 13, {
-      animate: true,
-      pan: {
-        duration: 2,
-      },
-    });
-    //creating marker
-    //getting lat lng properties from mapEvent.latlng object
-
-    //setting marker to that coordinates
+    this.mapAnimate(workout);
   }
 
   lineRenderer(workout, color) {
@@ -227,9 +232,7 @@ class App {
       dashArray: '10, 10', // Makes it a dashed line
     }).addTo(this.#map);
 
-    // Adjust map zoom to fit both points perfectly
-    this.#map.fitBounds(line.getBounds());
-
+    //setting in map structure..so later we can delete it
     this.#lines.set(workout.id, line);
   }
 
@@ -261,6 +264,7 @@ class App {
         .setPopupContent(`${workout.description}`)
         .openPopup();
 
+      //setting in map structure..so later we can delete it
       this.#markers.set(workout.id, marker);
     }
 
@@ -279,6 +283,8 @@ class App {
         )
         .setPopupContent(`${workout.description}`)
         .openPopup();
+
+      //setting in map structure..so later we can delete it
       this.#markers.set(workout.id, marker);
     }
   }
@@ -349,41 +355,37 @@ class App {
       com.innerHTML = '<h2>Successfully Completed ✅</h2>';
       com.style.whiteSpace = 'nowrap';
       com.style.marginTop = '5px';
-
       newWorkoutEl.append(com);
     }
   }
 
+  lineMarkers(workout) {
+    this.#markers.get(workout.id)?.remove();
+    this.#lines.get(workout.id)?.remove();
+    this.#markers.delete(workout.id);
+    this.#lines.delete(workout.id);
+  }
+
   completeWorkout(workout) {
+    completedPoints.classList.add('hidden');
     markState = true;
 
     // completedState = true;
-    this.#markers.get(workout.id)?.remove();
-    this.#lines.get(workout.id)?.remove();
+    this.lineMarkers(workout);
 
-    this.#markers.delete(workout.id);
-    this.#lines.delete(workout.id);
+    //removing old workout from normal workout
+    const oldWorkout = this.#workouts.find(w => w.id === workout.id);
+    this.deleteWorkout(oldWorkout, this.#workouts, 'workouts');
 
     //adding in completed workout
     this.#completedWorkouts.push(workout);
-    //adding in page
+
+    // RENDERING NEW adding in ui
     this.formRenderer(workout, containerCompletedWorkouts);
-    //to change its color
     this.lineRenderer(workout, 'green');
     this.markerRenderer(workout, (markState = true));
     //adding in local storage
-    localStorage.setItem(
-      'completedWorkouts',
-      JSON.stringify(this.#completedWorkouts),
-    );
-
-    //removing from normal workout
-    this.#workouts = this.#workouts.filter(w => w.id !== workout.id);
-    //updating localstorage
-    localStorage.setItem('workouts', JSON.stringify(this.#workouts));
-    //removing from page
-    const workoutEl = document.querySelector(`[data-id='${workout.id}']`);
-    workoutEl?.remove();
+    this.storage('completedWorkouts');
   }
 
   editWorkout(workout) {
@@ -404,13 +406,7 @@ class App {
     form.append(save);
     form.style.height = '11rem';
 
-    //removing old workout
-    this.#workouts = this.#workouts.filter(w => w.id !== workout.id);
-    //updating localstorage
-    localStorage.setItem('workouts', JSON.stringify(this.#workouts));
-    //removing from page
-    const workoutEl = document.querySelector(`[data-id='${workout.id}']`);
-    workoutEl?.remove();
+    this.deleteWorkout(workout);
   }
 
   saveWorkout(workout) {
@@ -420,42 +416,23 @@ class App {
     this.storage();
   }
 
-  deleteWorkout(workout) {
+  deleteWorkout(workout, type, directory) {
     // markState = false;
     //removing
-    this.#workouts = this.#workouts.filter(w => w.id !== workout.id);
+    type = type.filter(w => w.id !== workout.id);
     //updating localstorage
-    localStorage.setItem('workouts', JSON.stringify(this.#workouts));
+    localStorage.setItem(directory, JSON.stringify(type));
     //removing from page
     const workoutEl = document.querySelector(`[data-id='${workout.id}']`);
     workoutEl?.remove();
 
-    this.#markers.get(workout.id)?.remove();
-    this.#lines.get(workout.id)?.remove();
-
-    this.#markers.delete(workout.id);
-    this.#lines.delete(workout.id);
+    this.lineMarkers(workout);
   }
 
-  deleteWorkoutComplete(workout) {
-    markState = false;
-    //removing
-    this.#completedWorkouts = this.#completedWorkouts.filter(
-      w => w.id !== workout.id,
-    );
-    //updating localstorage
-    localStorage.setItem(
-      'completedWorkouts',
-      JSON.stringify(this.#completedWorkouts),
-    );
-    //removing from page
-    const workoutEl = document.querySelector(`[data-id='${workout.id}']`);
-    workoutEl?.remove();
-    this.#markers.get(workout.id)?.remove();
-    this.#lines.get(workout.id)?.remove();
-
-    this.#markers.delete(workout.id);
-    this.#lines.delete(workout.id);
+  mapAnimate(workout) {
+    this.#map.flyTo(workout.coords, 13, {
+      duration: 2,
+    });
   }
 
   hideForm() {
@@ -470,10 +447,10 @@ class App {
         '';
   }
 
+  //moves the position of screen to that (when user clicks anywhere on both containers)
   movpopup(e) {
-    //finding nearest child
+    //finding nearest child in class workout
     const workoutEl = e.target.closest('.workout');
-    console.log(workoutEl);
     if (!workoutEl) return;
 
     const workout = this.#workouts.find(work => {
@@ -488,64 +465,61 @@ class App {
 
     if (e.target.closest('.workout__complete')) {
       this.completeWorkout(workout);
+      this.mapAnimate(workout);
     }
 
     if (e.target.closest('.workout__edit')) {
       this.editWorkout(workout);
-    }
-
-    if (e.target.closest('.workout__delete')) {
-      if (isCompleted) {
-        this.deleteWorkoutComplete(completedWorkout);
-      } else {
-        this.deleteWorkout(workout);
-      }
+      this.mapAnimate(workout);
     }
 
     if (e.target.closest('.workout__save')) {
       this.saveWorkout(workout);
+      this.mapAnimate(workout);
+    }
+
+    if (e.target.closest('.workout__delete')) {
+      //prettier-ignore
+      if (isCompleted) {
+        this.deleteWorkout(completedWorkout, this.#completedWorkouts, 'completedWorkouts');
+      } else {
+        this.deleteWorkout(workout, this.#workouts, 'workouts');
+      }
     }
 
     if (isCompleted) {
-      this.#map.setView(completedWorkout.coords, 13, {
-        animate: true,
-        pan: {
-          duration: 2,
-        },
-      });
+      this.mapAnimate(completedWorkout);
     } else {
-      this.#map.setView(workout.coords, 13, {
-        animate: true,
-        pan: {
-          duration: 2,
-        },
-      });
+      this.mapAnimate(workout);
     }
   }
 
-  storage() {
-    localStorage.setItem('workouts', JSON.stringify(this.#workouts));
+  storage(directory) {
+    //prettier-ignore
+    directory === 'workouts' ? localStorage.setItem('workouts', JSON.stringify(this.#workouts)) : localStorage.setItem('completedWorkouts', JSON.stringify(this.#completedWorkouts))
   }
 
-  getStorage() {
-    const data = JSON.parse(localStorage.getItem('workouts'));
+  getStorage(directory) {
+    const data = JSON.parse(localStorage.getItem(directory));
     if (!data) return;
-    this.#workouts = data;
-    this.#workouts.forEach(workout => {
-      this.formRenderer(workout, containerWorkouts);
-    });
-  }
-
-  getStorageCompleted() {
-    const data = JSON.parse(localStorage.getItem('completedWorkouts'));
-    if (!data) return;
-    this.#completedWorkouts = data;
-    this.#completedWorkouts.forEach(workout => {
-      this.formRenderer(workout, containerCompletedWorkouts);
-    });
+    if (data) {
+      points.classList.add('hidden');
+      completedPoints.classList.add('hidden');
+    }
+    if (directory === 'workouts') {
+      this.#workouts = data;
+      this.#workouts.forEach(workout => {
+        this.formRenderer(workout, containerWorkouts);
+      });
+    }
+    if (directory === 'completedWorkouts') {
+      this.#completedWorkouts = data;
+      this.#completedWorkouts.forEach(workout => {
+        this.formRenderer(workout, containerCompletedWorkouts);
+      });
+    }
   }
 }
 
+//calling class
 const app = new App();
-
-let idC = 0;
