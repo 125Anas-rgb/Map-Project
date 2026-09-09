@@ -134,7 +134,7 @@ class App {
     }).addTo(this.#map);
 
     //drawing home location marker on map
-    L.marker([latitude, longitude], { icon: goldIcon })
+    L.marker([latitude, longitude])
       .addTo(this.#map)
       .bindPopup('Your Location')
       .openPopup();
