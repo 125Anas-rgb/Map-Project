@@ -89,7 +89,7 @@ class App {
     inputType.addEventListener('change', this._toggleElevationField.bind(this));
     containerWorkouts.addEventListener('click', this.movpopup.bind(this));
     //prettier-ignore
-    containerCompletedWorkouts.addEventListener('click',this.movpopup.bind(this));
+    containerCompletedWorkouts.addEventListener('click', this.movpopup.bind(this));
     //GETTING all stored data on local storage
     this.getStorage('workouts');
     this.getStorage('completedWorkouts');
@@ -444,7 +444,7 @@ class App {
       inputDuration.value =
       inputCadence.value =
       inputElevation.value =
-        '';
+      '';
   }
 
   //moves the position of screen to that (when user clicks anywhere on both containers)
@@ -523,3 +523,5 @@ class App {
 
 //calling class
 const app = new App();
+
+console.log('welcome')
